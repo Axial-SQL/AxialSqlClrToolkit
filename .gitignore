@@ -1,0 +1,8 @@
+*.snk
+*.pfx
+*.pem
+.vs/
+**/bin/
+**/obj/
+dist/
+*.user
