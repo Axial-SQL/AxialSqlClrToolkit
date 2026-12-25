@@ -2,7 +2,8 @@
 param(
     [string]$KeyPath = $env:ClrSigningKeyPath,
     [string]$Sn = 'sn.exe',
-    [string]$AssemblyVersion = '1.0.0.0'
+    [string]$AssemblyVersion = '1.0.0.0',
+    [string]$ExpectedPublicKeyHash
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -19,6 +20,13 @@ try {
     $dll = (Resolve-Path 'bin/Release/net48/AxialSqlClrToolkit.dll').Path
     & $Sn -vf $dll
     if ($LASTEXITCODE) { throw 'Strong-name verification failed.' }
+    $name = [Reflection.AssemblyName]::GetAssemblyName($dll)
+    $token = [Convert]::ToHexString($name.GetPublicKeyToken()).ToLowerInvariant()
+    if ($token.Length -ne 16 -or $name.Version.ToString() -ne $AssemblyVersion) { throw 'Unexpected assembly identity.' }
+    $publicHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($name.GetPublicKey()))
+    if ($ExpectedPublicKeyHash -and $publicHash -ne $ExpectedPublicKeyHash) {
+        throw 'Unexpected release signing key. Refusing to package this assembly.'
+    }
     $test = (Resolve-Path 'tests/bin/Release/net48/Tests.exe').Path
     if ($IsWindows) { & $test }
     else {
@@ -28,9 +36,6 @@ try {
     }
     if ($LASTEXITCODE) { throw 'Tests failed.' }
 
-    $name = [Reflection.AssemblyName]::GetAssemblyName($dll)
-    $token = [Convert]::ToHexString($name.GetPublicKeyToken()).ToLowerInvariant()
-    if ($token.Length -ne 16 -or $name.Version.ToString() -ne $AssemblyVersion) { throw 'Unexpected assembly identity.' }
     $bytes = [IO.File]::ReadAllBytes($dll)
     $hash = [Convert]::ToHexString([Security.Cryptography.SHA512]::HashData($bytes))
     $trust = Get-Content "$PSScriptRoot/Trust.sql" -Raw

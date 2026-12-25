@@ -9,15 +9,23 @@ Send HTML email through SMTP and read local disk capacity from T-SQL. One signed
 | `axial.GetDiskUsageStats()` | Ready non-CD drives visible to the SQL Server process, with sizes in bytes |
 | `axial.GetAssemblyVersion()` | Four-part assembly version |
 
-## Try the build
+## Build a signed installer
 
-Open **Actions > Build and verify SQL CLR > Run workflow** on a trusted branch. Leave **Use the persistent signing key and upload an installer** unchecked for a disposable test run. No secrets are required. Pushes and pull requests do not start builds.
+Open [Build and verify SQL CLR](https://github.com/Axial-SQL/AxialSqlClrToolkit/actions/workflows/build.yml), select **Run workflow**, choose **main** and keep the release checkbox checked. Download the signed artifact from the completed run. It contains the DLL, a self-contained SQL installer and checksums. The workflow never publishes a GitHub release or deploys to your servers. Pushes and pull requests do not start builds.
 
-The Windows job signs two versions, verifies them with `sn -vf`, tests against a loopback-only SMTP listener and creates an isolated SQL Server LocalDB instance. It checks first install, repeat install, upgrade, retained grants, all four bindings, disk enumeration and bootstrap cleanup. The instance is deleted after testing. Test keys and test builds are discarded.
+Uncheck the release option for a disposable test build. It requires no secrets and uploads nothing.
 
-## Prepare a release
+The Windows job signs two versions, verifies them with `sn -vf`, tests against a loopback-only SMTP listener and creates an isolated SQL Server LocalDB instance. It checks first install, repeat install, upgrade, retained grants, all four bindings, disk enumeration and bootstrap cleanup. Only the baseline build is uploaded after the upgrade test succeeds.
 
-Use one dedicated 2048-bit RSA strong-name key for the life of this assembly. Generate it **once** in a Visual Studio Developer PowerShell session, outside the checkout. Back it up in an access-controlled secret store. Anyone holding this private key could sign additional assemblies trusted by your SQL instances.
+## Signing identity
+
+The `clr-signing` GitHub environment allows only the `main` branch. Its `CLR_SNK_BASE64` secret holds a dedicated RSA 2048-bit strong-name key. The release build verifies the SHA-256 fingerprint of the full public key before packaging. The expected public key token is `ae0a9e7915681275`. This is .NET strong-name signing for SQL CLR. It does not provide an Authenticode publisher certificate.
+
+Restrict changes to main, particularly changes to workflow and build code. Anyone who can execute arbitrary code with this key could sign assemblies trusted by your SQL instances. Do not replace or delete the secret during routine upgrades. GitHub cannot export it from the settings page. A different key requires a planned migration of SQL trust and assembly bindings.
+
+## Build with your own key
+
+For a fork or local build, generate your own key once in a Visual Studio Developer PowerShell session and keep a protected backup outside the checkout. Never use a disposable key for production.
 
 ```powershell
 $key = Join-Path $HOME 'AxialSqlClrToolkit.snk'
@@ -26,14 +34,7 @@ sn.exe -k 2048 $key
 if ($LASTEXITCODE) { throw 'Key generation failed' }
 ```
 
-For GitHub Actions, an administrator can use the authenticated GitHub CLI to store the private key without printing it.
-
-```powershell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes($key)) |
-    gh secret set CLR_SNK_BASE64 --repo Axial-SQL/AxialSqlClrToolkit
-```
-
-Review the code and workflow on the selected branch before checking the release option. The workflow fails if the secret is missing. Only the baseline build is uploaded after the upgrade test succeeds. No release is published automatically. Strong-name signing requires no Azure subscription and supplies no public publisher certificate.
+For a fork, configure your own environment secret, restrict deployments to the release branch and replace the pinned public key hash in the workflow. Use `sn -p` to export the public key and `Get-FileHash -Algorithm SHA256` on that public file.
 
 For a local build use PowerShell 7.2+, the .NET 8 SDK or newer, and the Windows SDK Strong Name tool on PATH. From the repository root run
 

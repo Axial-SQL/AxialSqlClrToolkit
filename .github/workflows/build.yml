@@ -5,11 +5,13 @@ on:
       release:
         description: Use the persistent signing key and upload an installer
         type: boolean
-        default: false
+        default: true
 permissions:
   contents: read
 jobs:
   verify:
+    if: ${{ !inputs.release || github.ref == 'refs/heads/main' }}
+    environment: ${{ inputs.release && 'clr-signing' || 'verification' }}
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
@@ -22,23 +24,26 @@ jobs:
           SIGNING_KEY: ${{ inputs.release && secrets.CLR_SNK_BASE64 || '' }}
           RELEASE_BUILD: ${{ inputs.release }}
         run: |
+          $ErrorActionPreference = 'Stop'
           $sn = (Get-ChildItem "${env:ProgramFiles(x86)}\Microsoft SDKs\Windows" -Filter sn.exe -Recurse |
               Where-Object FullName -Match 'NETFX.*Tools\\x64\\sn.exe$' | Select-Object -First 1).FullName
           if (!$sn) { throw 'Windows SDK Strong Name tool missing.' }
-          $key = Join-Path $env:RUNNER_TEMP 'toolkit.snk'
+          $key = Join-Path $env:RUNNER_TEMP "$([guid]::NewGuid()).snk"
+          $settings = @{ KeyPath = $key; Sn = $sn }
           try {
               if ($env:RELEASE_BUILD -eq 'true') {
                   if (!$env:SIGNING_KEY) { throw 'Configure CLR_SNK_BASE64 for release builds.' }
+                  $settings.ExpectedPublicKeyHash = '6FC1A86E2C22D99C4ACDB17850FB1E57789E3B45CDBD568B270178D19F6F20C3'
                   [IO.File]::WriteAllBytes($key, [Convert]::FromBase64String($env:SIGNING_KEY))
               } else {
                   & $sn -k 2048 $key
                   if ($LASTEXITCODE) { throw 'Test key generation failed.' }
               }
               Remove-Item Env:SIGNING_KEY -ErrorAction SilentlyContinue
-              ./build/Build.ps1 -KeyPath $key -Sn $sn
-              ./build/Build.ps1 -KeyPath $key -Sn $sn -AssemblyVersion 1.0.0.1
+              ./build/Build.ps1 @settings
+              ./build/Build.ps1 @settings -AssemblyVersion 1.0.0.1
           } finally {
-              Remove-Item $key -Force -ErrorAction SilentlyContinue
+              if (Test-Path -LiteralPath $key) { Remove-Item -LiteralPath $key -Force }
           }
       - name: Install, repeat and upgrade on isolated SQL Server LocalDB
         shell: powershell
@@ -46,6 +51,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: inputs.release
         with:
-          name: AxialSqlClrToolkit
-          path: dist/1.0.0.0/
+          name: AxialSqlClrToolkit-1.0.0.0-signed
+          path: |
+            dist/1.0.0.0/Install.sql
+            dist/1.0.0.0/AxialSqlClrToolkit.dll
+            dist/1.0.0.0/SHA256SUMS
           if-no-files-found: error
