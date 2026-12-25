@@ -19,6 +19,12 @@ try {
     $first = Get-Content "$PSScriptRoot/../dist/1.0.0.0/Install.sql" -Raw
     $next = Get-Content "$PSScriptRoot/../dist/1.0.0.1/Install.sql" -Raw
     Invoke-Batch $first
+    Invoke-Batch @'
+IF (SELECT COUNT(*) FROM sys.parameters
+    WHERE object_id IN (OBJECT_ID('axial.SendEmail'), OBJECT_ID('axial.SendEmailEx'))
+      AND name IN ('@body','@inlineImages') AND max_length = -1 AND has_default_value = 0) <> 3
+    THROW 52007, 'Expected three MAX parameters without CLR defaults', 1;
+'@
     Invoke-Batch "CREATE ROLE ToolkitReader; GRANT SELECT ON axial.GetDiskUsageStats TO ToolkitReader;"
     Invoke-Batch $first
     Invoke-Batch $next

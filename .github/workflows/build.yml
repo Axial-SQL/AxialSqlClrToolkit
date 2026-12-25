@@ -6,6 +6,10 @@ on:
         description: Use the persistent signing key and upload an installer
         type: boolean
         default: true
+      publish:
+        description: Publish the verified signed build as a GitHub release
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -57,3 +61,30 @@ jobs:
             dist/1.0.0.0/AxialSqlClrToolkit.dll
             dist/1.0.0.0/SHA256SUMS
           if-no-files-found: error
+  publish:
+    needs: verify
+    if: inputs.publish && inputs.release && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: AxialSqlClrToolkit-1.0.0.0-signed
+      - name: Check release files and publish the exact tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tr -d '\r' < SHA256SUMS | sha256sum -c -
+          gh release create v1.0.0 Install.sql AxialSqlClrToolkit.dll SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Axial SQL CLR Toolkit 1.0.0" \
+            --notes "Initial release for SQL Server 2017+ on Windows with .NET Framework 4.8.
+
+          - Send HTML email with inline images, custom headers and STARTTLS for authenticated SMTP.
+          - Query drive capacity and the installed assembly version from T-SQL.
+          - Install the strong-name-signed assembly with a single Install.sql script, keeping TRUSTWORTHY off and CLR strict security enabled.
+
+          Review Install.sql and the README before running as sysadmin in the target user database. The script configures server-level CLR trust. Public key token ae0a9e7915681275."
+          gh release view v1.0.0 --repo "$GITHUB_REPOSITORY" --json url,isDraft,assets --jq '{url,isDraft,files:[.assets[].name]}'

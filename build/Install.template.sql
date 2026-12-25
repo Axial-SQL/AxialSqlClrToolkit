@@ -51,7 +51,7 @@ BEGIN TRY
         {{ARGS}}
         AS EXTERNAL NAME [AxialSqlClrToolkit].[AxialSqlClrToolkit.EmailSender].[SendEmail]');
     EXEC(N'CREATE OR ALTER PROCEDURE axial.SendEmailEx
-        {{ARGS}}, @inlineImages nvarchar(max) = NULL
+        {{ARGS}}, @inlineImages nvarchar(max)
         AS EXTERNAL NAME [AxialSqlClrToolkit].[AxialSqlClrToolkit.EmailSender].[SendEmailEx]');
     EXEC(N'CREATE OR ALTER FUNCTION axial.GetDiskUsageStats()
         RETURNS TABLE (DriveLetter nvarchar(10), VolumeLabel nvarchar(256), TotalSize bigint, AvailableFreeSpace bigint)

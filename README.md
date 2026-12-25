@@ -11,7 +11,7 @@ Send HTML email through SMTP and read local disk capacity from T-SQL. One signed
 
 ## Build a signed installer
 
-Open [Build and verify SQL CLR](https://github.com/Axial-SQL/AxialSqlClrToolkit/actions/workflows/build.yml), select **Run workflow**, choose **main** and keep the release checkbox checked. Download the signed artifact from the completed run. It contains the DLL, a self-contained SQL installer and checksums. The workflow never publishes a GitHub release or deploys to your servers. Pushes and pull requests do not start builds.
+Open [Build and verify SQL CLR](https://github.com/Axial-SQL/AxialSqlClrToolkit/actions/workflows/build.yml), select **Run workflow**, choose **main** and keep the release checkbox checked. Download the signed artifact from the completed run. It contains the DLL, a self-contained SQL installer and checksums. Select the separate publish checkbox only when creating a public GitHub release. The workflow never deploys to your servers. Pushes and pull requests do not start builds.
 
 Uncheck the release option for a disposable test build. It requires no secrets and uploads nothing.
 
@@ -83,6 +83,8 @@ EXEC axial.SendEmailEx
     @additionalHeaders = N'X-Report: Disk;X-Source=SQL',
     @inlineImages = N'dot|image/gif|R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
 ```
+
+Pass `@body` explicitly to both procedures and `@inlineImages` to `SendEmailEx`. Use NULL for an empty value. SQL CLR does not accept defaults on these MAX parameters.
 
 Recipients accept commas and semicolons. Only the first reply address is used. Supply a message ID in `@emailReference` to set both threading headers. Separate inline images with semicolons using `cid|image/type|base64`. Use `SendEmail` without `@inlineImages` for ordinary HTML.
 

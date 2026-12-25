@@ -42,7 +42,7 @@ try {
     $params = @'
 @fromName nvarchar(256), @fromAddress nvarchar(256), @toAddress nvarchar(256),
         @replyToAddress nvarchar(256) = NULL, @importance nvarchar(6) = NULL,
-        @subject nvarchar(256) = NULL, @body nvarchar(max) = NULL, @smtpServer nvarchar(256),
+        @subject nvarchar(256) = NULL, @body nvarchar(max), @smtpServer nvarchar(256),
         @username nvarchar(256) = NULL, @password nvarchar(256) = NULL, @smtpPort int = 25,
         @emailReference nvarchar(256) = NULL, @additionalHeaders nvarchar(1024) = NULL
 '@
