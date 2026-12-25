@@ -1,5 +1,9 @@
 # Axial SQL CLR Toolkit
 
+> **Check out my other projects**<br>
+> [**Axial SQL Tools**](https://github.com/Axial-SQL/AxialSqlTools) - Format T-SQL, compare tables and export results in SSMS.<br>
+> [**Iseberg**](https://github.com/Axial-SQL/Iseberg) - Write and debug PowerShell 7 scripts.
+
 Send HTML email through SMTP and read local disk capacity from T-SQL. One signed .NET Framework 4.8 assembly supplies four objects in the `axial` schema. The build embeds the DLL in a single SQL installer, so the SQL Server service needs no access to a deployment share.
 
 | Object | Purpose |
@@ -19,7 +23,9 @@ The Windows job signs two versions, verifies them with `sn -vf`, tests against a
 
 ## Signing identity
 
-The `clr-signing` GitHub environment allows only the `main` branch. Its `CLR_SNK_BASE64` secret holds a dedicated RSA 2048-bit strong-name key. The release build verifies the SHA-256 fingerprint of the full public key before packaging. The expected public key token is `ae0a9e7915681275`. This is .NET strong-name signing for SQL CLR. It does not provide an Authenticode publisher certificate.
+**Release signing.** I sign `AxialSqlClrToolkit.dll` with a dedicated .NET strong-name key for this project. Each [release](https://github.com/Axial-SQL/AxialSqlClrToolkit/releases/latest) also embeds the signed DLL in `Install.sql`. The strong name identifies the assembly to SQL Server. This project does not use Azure Artifact Signing for publisher verification.
+
+The `clr-signing` GitHub environment allows only the `main` branch. Its `CLR_SNK_BASE64` secret holds a dedicated RSA 2048-bit strong-name key. The release build verifies the SHA-256 fingerprint of the full public key before packaging. The expected public key token is `ae0a9e7915681275`.
 
 Restrict changes to main, particularly changes to workflow and build code. Anyone who can execute arbitrary code with this key could sign assemblies trusted by your SQL instances. Do not replace or delete the secret during routine upgrades. GitHub cannot export it from the settings page. A different key requires a planned migration of SQL trust and assembly bindings.
 
@@ -89,3 +95,7 @@ Pass `@body` explicitly to both procedures and `@inlineImages` to `SendEmailEx`.
 Recipients accept commas and semicolons. Only the first reply address is used. Supply a message ID in `@emailReference` to set both threading headers. Separate inline images with semicolons using `cid|image/type|base64`. Use `SendEmail` without `@inlineImages` for ordinary HTML.
 
 Credentials require both `@username` and `@password`. Authenticated sends and port 587 require STARTTLS. Anonymous sends on other ports, including default port 25, use plaintext. Implicit TLS on port 465 is unsupported. Avoid credentials in SQL text and logs. Limit SMTP egress and procedure access because callers choose the destination server. Mail is sent synchronously and cannot be recalled by rolling back a transaction. The loopback tests do not validate delivery through your relay.
+
+## Contributing
+
+**AI-assisted development.** I use AI for every update to Axial SQL CLR Toolkit. I encourage you to use AI to review your code, too. Let AI help with the implementation so you can spend more time designing useful functions and stored procedures and testing them from T-SQL.
