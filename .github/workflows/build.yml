@@ -1,0 +1,51 @@
+name: Build and verify SQL CLR
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Use the persistent signing key and upload an installer
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build, verify signatures and test against loopback SMTP
+        shell: pwsh
+        env:
+          SIGNING_KEY: ${{ inputs.release && secrets.CLR_SNK_BASE64 || '' }}
+          RELEASE_BUILD: ${{ inputs.release }}
+        run: |
+          $sn = (Get-ChildItem "${env:ProgramFiles(x86)}\Microsoft SDKs\Windows" -Filter sn.exe -Recurse |
+              Where-Object FullName -Match 'NETFX.*Tools\\x64\\sn.exe$' | Select-Object -First 1).FullName
+          if (!$sn) { throw 'Windows SDK Strong Name tool missing.' }
+          $key = Join-Path $env:RUNNER_TEMP 'toolkit.snk'
+          try {
+              if ($env:RELEASE_BUILD -eq 'true') {
+                  if (!$env:SIGNING_KEY) { throw 'Configure CLR_SNK_BASE64 for release builds.' }
+                  [IO.File]::WriteAllBytes($key, [Convert]::FromBase64String($env:SIGNING_KEY))
+              } else {
+                  & $sn -k 2048 $key
+                  if ($LASTEXITCODE) { throw 'Test key generation failed.' }
+              }
+              Remove-Item Env:SIGNING_KEY -ErrorAction SilentlyContinue
+              ./build/Build.ps1 -KeyPath $key -Sn $sn
+              ./build/Build.ps1 -KeyPath $key -Sn $sn -AssemblyVersion 1.0.0.1
+          } finally {
+              Remove-Item $key -Force -ErrorAction SilentlyContinue
+          }
+      - name: Install, repeat and upgrade on isolated SQL Server LocalDB
+        shell: powershell
+        run: ./tests/SqlSmoke.ps1
+      - uses: actions/upload-artifact@v4
+        if: inputs.release
+        with:
+          name: AxialSqlClrToolkit
+          path: dist/1.0.0.0/
+          if-no-files-found: error
